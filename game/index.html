@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Sigils — a resonance card duel</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --gold:#e8c476;--gold2:#b98a3e;--ink:#f3ead8;--muted:#b9ac93;
+    --ember:#ff7a3c;--tide:#3cb6ff;--thorn:#4ade80;--star:#c084fc;
+    --panel:rgba(16,20,28,.82);--line:rgba(232,196,118,.35);
+  }
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Times New Roman',serif;color:var(--ink);overflow:hidden;
+    background:
+      radial-gradient(1100px 620px at 50% 42%, #1d4a3a 0%, #123528 42%, #081a13 72%, #040d09 100%);
+  }
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background:radial-gradient(700px 380px at 50% 40%,transparent 55%,rgba(0,0,0,.55) 100%);}
+  #app{position:relative;height:100vh;display:grid;grid-template-rows:auto 1fr auto;padding:10px 18px 8px;gap:6px;max-width:1360px;margin:0 auto}
+  /* ---------- HUD panels ---------- */
+  .hud{display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+  .avatar{width:52px;height:52px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:26px;
+    background:radial-gradient(circle at 35% 30%,#3a4a63,#141c2a 70%);border:2px solid var(--gold2);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 18px rgba(232,196,118,.25)}
+  .avatar.you{background:radial-gradient(circle at 35% 30%,#6b4a1f,#2a1a08 70%)}
+  .who{min-width:150px}
+  .who .name{font-size:19px;letter-spacing:.06em;color:var(--gold)}
+  .who .sub{font-size:12px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+  .bars{flex:1;min-width:180px}
+  .hpbar{height:16px;border-radius:9px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18);overflow:hidden;position:relative}
+  .hpfill{height:100%;border-radius:9px;background:linear-gradient(90deg,#b91c1c,#ef4444 55%,#f59e0b);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+  .hptext{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:bold;letter-spacing:.08em;text-shadow:0 1px 3px #000}
+  .stats{display:flex;gap:14px;font-size:14px;white-space:nowrap}
+  .stats b{color:var(--gold);font-size:17px}
+  .pips{display:flex;gap:4px;align-items:center}
+  .pip{width:15px;height:15px;transform:rotate(45deg);border:1px solid var(--gold2);background:rgba(0,0,0,.4);border-radius:3px}
+  .pip.on{background:linear-gradient(135deg,#ffe9a8,#f59e0b);box-shadow:0 0 9px rgba(245,158,11,.8)}
+  .shake{animation:shake .45s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-4px)}}
+  /* ---------- opponent hand ---------- */
+  #oppHand{display:flex;justify-content:center;min-height:64px;align-items:flex-start}
+  .back{width:46px;height:64px;margin:0 -7px;border-radius:7px;border:1px solid var(--gold2);
+    background:
+      radial-gradient(circle at 50% 50%,rgba(232,196,118,.85) 0 5px,transparent 6px),
+      repeating-linear-gradient(45deg,#26324d 0 6px,#1a2438 6px 12px);
+    box-shadow:0 6px 14px rgba(0,0,0,.5);transform:rotate(var(--r,0deg)) translateY(var(--y,0px));
+    display:grid;place-items:center;color:var(--gold);font-size:17px}
+  /* ---------- arena ---------- */
+  #arena{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;min-height:0}
+  .slotWrap{text-align:center}
+  .slotLabel{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .slot{width:126px;height:174px;margin:0 auto;border-radius:12px;border:2px dashed rgba(232,196,118,.3);
+    display:grid;place-items:center;color:rgba(243,234,216,.35);font-size:13px;background:rgba(0,0,0,.18)}
+  .slot .card{cursor:default;width:116px;height:162px;animation:none}
+  body.still .card{animation:none}
+  .slot .card:hover{transform:none}
+  #center{text-align:center;min-width:300px}
+  #roundBadge{display:inline-block;padding:5px 18px;border:1px solid var(--line);border-radius:999px;
+    background:rgba(0,0,0,.4);letter-spacing:.22em;font-size:13px;color:var(--gold)}
+  #chain{margin:10px auto 4px;font-size:15px;color:var(--muted);min-height:22px}
+  #chain b{color:#ffd97a;text-shadow:0 0 12px rgba(245,158,11,.7)}
+  #log{margin:6px auto 12px;max-width:430px;min-height:44px;font-size:16px;line-height:1.35;color:var(--ink);
+    text-shadow:0 2px 6px rgba(0,0,0,.7)}
+  .btn{font-family:inherit;cursor:pointer;border:1px solid var(--gold2);color:#241703;
+    background:linear-gradient(180deg,#ffe9a8,#e8c476 55%,#c99b4a);border-radius:11px;
+    padding:12px 30px;font-size:17px;font-weight:bold;letter-spacing:.05em;
+    box-shadow:0 8px 22px rgba(0,0,0,.5),inset 0 1px 0 #fff8;transition:transform .15s,filter .15s}
+  .btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.07)}
+  .btn:disabled{filter:grayscale(.8) brightness(.6);cursor:not-allowed}
+  .btn.ghost{background:rgba(0,0,0,.35);color:var(--gold)}
+  .hint{margin-top:9px;font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+  kbd{border:1px solid rgba(255,255,255,.35);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:inherit;background:rgba(0,0,0,.4)}
+  /* ---------- cards ---------- */
+  .card{position:relative;width:118px;height:164px;border-radius:12px;padding:9px 10px;text-align:left;
+    border:2px solid rgba(255,255,255,.25);color:#fff;cursor:pointer;flex:0 0 auto;
+    box-shadow:0 12px 24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.35);
+    transition:transform .18s cubic-bezier(.2,.9,.3,1.4),box-shadow .18s,filter .18s;
+    animation:deal .45s cubic-bezier(.2,.8,.3,1) backwards}
+  @keyframes deal{from{opacity:0;transform:translateY(46px) rotate(4deg) scale(.9)}to{opacity:1}}
+  .card.ember{background:linear-gradient(160deg,#7c2d12,#c2410c 55%,#431407)}
+  .card.tide {background:linear-gradient(160deg,#0c2d4d,#0369a1 55%,#082f49)}
+  .card.thorn{background:linear-gradient(160deg,#052e16,#15803d 55%,#052e16)}
+  .card.star {background:linear-gradient(160deg,#2e1065,#7e22ce 55%,#1e1b4b)}
+  .card .cost{position:absolute;top:-9px;left:-9px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    font-size:18px;font-weight:bold;color:#241703;background:radial-gradient(circle at 35% 30%,#fff3c4,#f59e0b 70%);
+    border:2px solid #92400e;box-shadow:0 4px 10px rgba(0,0,0,.5);z-index:2}
+  .card .suit{position:absolute;top:7px;right:10px;font-size:21px;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .card .cname{font-size:15.5px;font-weight:bold;line-height:1.15;margin:16px 14px 2px 8px;text-shadow:0 2px 5px rgba(0,0,0,.65)}
+  .card .csuit{font-size:10px;letter-spacing:.15em;white-space:nowrap;text-transform:uppercase;opacity:.85;margin-left:8px}
+  .card .art{height:44px;margin:7px 2px 5px;border-radius:8px;display:grid;place-items:center;font-size:36px;
+    background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.32),rgba(0,0,0,.28) 72%);
+    border:1px solid rgba(255,255,255,.28);text-shadow:0 4px 14px rgba(0,0,0,.7)}
+  .card .ctext{font-size:12.5px;line-height:1.32;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  .card .ctext b{color:#ffe9a8;font-size:14px}
+  .card .key{position:absolute;bottom:6px;right:9px;font-size:11px;opacity:.75}
+  #hand{display:flex;justify-content:center;align-items:flex-end;min-height:198px;padding-top:18px;padding-bottom:6px}
+  #hand .card{margin:0 -9px;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 120%}
+  #hand .card.playable{box-shadow:0 12px 24px rgba(0,0,0,.55),0 0 0 2px rgba(255,217,122,.75),0 0 22px rgba(245,158,11,.45)}
+  #hand .card.unplayable{filter:grayscale(.55) brightness(.62)}
+  #hand .card:hover{transform:rotate(0deg) translateY(-26px) scale(1.09);z-index:9;
+    box-shadow:0 26px 44px rgba(0,0,0,.65),0 0 0 2px #ffd97a,0 0 30px rgba(245,158,11,.55)}
+  .floatNum{position:fixed;z-index:40;font-size:34px;font-weight:bold;pointer-events:none;
+    text-shadow:0 3px 10px #000;animation:floatUp 1.15s ease-out forwards}
+  @keyframes floatUp{from{opacity:0;transform:translateY(8px) scale(.8)}25%{opacity:1}to{opacity:0;transform:translateY(-64px) scale(1.15)}}
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed;inset:0;z-index:50;display:none;place-items:center;text-align:center;
+    background:radial-gradient(900px 560px at 50% 42%,rgba(20,60,45,.88),rgba(2,10,7,.96));backdrop-filter:blur(3px)}
+  .overlay.show{display:grid}
+  .panel{max-width:720px;padding:34px 44px;border:1px solid var(--line);border-radius:20px;background:rgba(8,14,12,.72);
+    box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07)}
+  .sigils{font-size:30px;letter-spacing:.5em;margin-bottom:8px}
+  h1{font-size:56px;letter-spacing:.1em;color:var(--gold);text-shadow:0 4px 24px rgba(245,158,11,.35);line-height:1.05}
+  .tagline{margin:12px 0 4px;font-size:18px;color:var(--ink)}
+  .rules{margin:16px auto 22px;text-align:left;font-size:15.5px;line-height:1.55;color:#ddd2ba;max-width:560px}
+  .rules li{margin:5px 0 5px 20px}
+  .rules b{color:#ffd97a}
+  .bigEmoji{font-size:64px;margin-bottom:6px}
+  .scoreLine{font-size:19px;margin:10px 0 22px;color:var(--ink)}
+  .scoreLine b{color:#ffd97a;font-size:24px}
+  @media (max-width:900px){h1{font-size:38px}.who{min-width:96px}.stats{display:none}#center{min-width:210px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- opponent -->
+  <div>
+    <div class="hud" id="oppHud">
+      <div class="avatar">♟</div>
+      <div class="who"><div class="name">The Warden</div><div class="sub">Keeper of Sigils</div></div>
+      <div class="bars"><div class="hpbar"><div class="hpfill" id="oppHpFill"></div><div class="hptext" id="oppHpText"></div></div></div>
+      <div class="stats">
+        <span>🛡 Shield <b id="oppShield">0</b></span>
+        <span>🂠 Deck <b id="oppDeck">0</b></span>
+        <span>✦ Score <b id="oppScore">0</b></span>
+      </div>
+      <div class="pips" id="oppPips" title="Warden energy"></div>
+    </div>
+    <div id="oppHand" aria-label="Opponent hand (face down)"></div>
+  </div>
+
+  <!-- arena -->
+  <div id="arena">
+    <div class="slotWrap"><div class="slotLabel">Warden played</div><div class="slot" id="oppSlot">—</div></div>
+    <div id="center">
+      <div id="roundBadge">ROUND 1</div>
+      <div id="chain"></div>
+      <div id="log">Welcome to the table.</div>
+      <button class="btn" id="endBtn">End Turn ⏎</button>
+      <div class="hint">Click a glowing card or press <kbd>1</kbd>–<kbd>7</kbd> · <kbd>Enter</kbd> ends turn · <kbd>R</kbd> restarts</div>
+    </div>
+    <div class="slotWrap"><div class="slotLabel">You played</div><div class="slot" id="youSlot">—</div></div>
+  </div>
+
+  <!-- player -->
+  <div>
+    <div id="hand" aria-label="Your hand"></div>
+    <div class="hud" id="youHud">
+      <div class="avatar you">✦</div>
+      <div class="who"><div class="name">You</div><div class="sub">Sigil Duelist</div></div>
+      <div class="bars"><div class="hpbar"><div class="hpfill" id="youHpFill"></div><div class="hptext" id="youHpText"></div></div></div>
+      <div class="stats">
+        <span>🛡 Shield <b id="youShield">0</b></span>
+        <span>🂠 Deck <b id="youDeck">0</b></span>
+        <span>✦ Score <b id="youScore">0</b></span>
+      </div>
+      <div class="pips" id="youPips" title="Your energy"></div>
+    </div>
+  </div>
+</div>
+
+<!-- title -->
+<div class="overlay" id="titleScreen">
+  <div class="panel">
+    <div class="sigils"><span style="color:var(--ember)">▲</span><span style="color:var(--tide)">●</span><span style="color:var(--thorn)">◆</span><span style="color:var(--star)">★</span></div>
+    <h1>EMBERFALL<br>SIGILS</h1>
+    <p class="tagline">A resonance card duel against the Warden. Chain matching sigils, break the shield, take the table.</p>
+    <ul class="rules">
+      <li>Both duelists start at <b>28 HP</b>. Spend <b>energy ◆</b> (top-left of each card) to play cards; energy refills and grows each round.</li>
+      <li><b>Resonance:</b> play a card whose sigil (▲ Ember · ● Tide · ◆ Thorn · ★ Star) matches the previous card you played this turn to gain <b>+2</b> to its damage, shield or healing.</li>
+      <li>Shield absorbs damage first, then fades by 3 at the start of its owner's turn. Draw 2 cards each turn, hand limit 7.</li>
+      <li>Reduce the Warden to <b>0 HP</b> before he does the same to you.</li>
+    </ul>
+    <button class="btn" id="startBtn">▶&nbsp; Start Duel</button>
+    <div class="hint">Mouse + keyboard · works fully offline · one duel takes about five minutes</div>
+  </div>
+</div>
+
+<!-- end -->
+<div class="overlay" id="endScreen">
+  <div class="panel">
+    <div class="bigEmoji" id="endEmoji">🏆</div>
+    <h1 id="endTitle">VICTORY</h1>
+    <p class="tagline" id="endText"></p>
+    <p class="scoreLine" id="endScore"></p>
+    <button class="btn" id="againBtn">↻&nbsp; Play Again</button>
+    <div class="hint">Press <kbd>R</kbd> to restart instantly</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Emberfall Sigils — an original single-file card duel. No network, no assets. */
+const SUITS = {
+  ember:{name:"Ember", sym:"▲", color:"#ff7a3c"},
+  tide: {name:"Tide",  sym:"●", color:"#3cb6ff"},
+  thorn:{name:"Thorn", sym:"◆", color:"#4ade80"},
+  star: {name:"Star",  sym:"★", color:"#c084fc"}
+};
+/* name, suit, cost, dmg, shield, heal, draw, energy, art, text */
+const ARCHETYPES = [
+  ["Ember Spark","ember",1,4,0,0,0,0,"✹","Deal <b>4</b> damage."],
+  ["Thorn Needle","thorn",1,3,0,0,0,0,"✦","Deal <b>3</b> damage."],
+  ["Tide Veil","tide",1,0,5,0,0,0,"≋","Gain <b>5</b> shield."],
+  ["Ember Lance","ember",2,7,0,0,0,0,"♨","Deal <b>7</b> damage."],
+  ["Thorn Aegis","thorn",2,0,8,0,0,0,"❧","Gain <b>8</b> shield."],
+  ["Star Insight","star",2,0,0,0,2,0,"☾","Draw <b>2</b> cards."],
+  ["Tide Current","tide",1,0,0,0,1,1,"↯","Draw <b>1</b>, gain <b>1</b> energy."],
+  ["Tide Drain","tide",3,6,0,3,0,0,"♒","Deal <b>6</b>, heal <b>3</b>."],
+  ["Thorn Bloom","thorn",3,0,0,7,0,0,"❀","Heal <b>7</b> HP."],
+  ["Star Nova","star",3,10,0,0,0,0,"✷","Deal <b>10</b> damage."],
+  ["Ember Phoenix","ember",4,13,0,0,0,0,"♞","Deal <b>13</b> damage."],
+  ["Star Eclipse","star",4,9,6,0,0,0,"☀","Deal <b>9</b>, gain <b>6</b> shield."]
+];
+const COPIES = [3,2,3,3,2,2,2,2,2,2,1,2]; /* 26-card deck */
+const MAXHP = 28;
+let uid = 0;
+function buildDeck(){
+  const deck = [];
+  ARCHETYPES.forEach((a,i)=>{
+    for(let k=0;k<COPIES[i];k++) deck.push({
+      id:++uid, name:a[0], suit:a[1], cost:a[2], dmg:a[3], shield:a[4],
+      heal:a[5], draw:a[6], energy:a[7], art:a[8], text:a[9]
+    });
+  });
+  for(let i=deck.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+  return deck;
+}
+function freshSide(){ return {hp:MAXHP, shield:0, energy:3, maxEnergy:3, hand:[], deck:buildDeck(), discard:[], score:0, last:null}; }
+let S = null;
+function newGame(){
+  S = { you:freshSide(), opp:freshSide(), round:1, turn:"you", busy:false, over:false,
+        lastSuit:null, chain:0, log:"Your move — chain matching sigils for Resonance +2." };
+  draw(S.you,5); draw(S.opp,5);
+}
+function draw(side,n){
+  for(let i=0;i<n && side.hand.length<7;i++){
+    if(!side.deck.length){ side.deck = side.discard.splice(0); 
+      for(let j=side.deck.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[side.deck[j],side.deck[k]]=[side.deck[k],side.deck[j]];} }
+    if(side.deck.length) side.hand.push(side.deck.pop());
+  }
+}
+const $ = id => document.getElementById(id);
+function cardHTML(c, extra){
+  const s = SUITS[c.suit];
+  return `<div class="card ${c.suit} ${extra||""}" data-id="${c.id}" title="${c.name} — ${s.name} sigil, cost ${c.cost}">
+    <div class="cost">${c.cost}</div><div class="suit" style="color:${s.color}">${s.sym}</div>
+    <div class="cname">${c.name}</div><div class="csuit">${s.name} sigil</div>
+    <div class="art">${c.art}</div><div class="ctext">${c.text}</div></div>`;
+}
+function pips(el, cur, max){
+  el.innerHTML = Array.from({length:max},(_,i)=>`<div class="pip ${i<cur?"on":""}"></div>`).join("");
+}
+function render(){
+  const {you, opp} = S;
+  $("oppHpFill").style.width = Math.max(0,opp.hp)/MAXHP*100+"%";
+  $("youHpFill").style.width = Math.max(0,you.hp)/MAXHP*100+"%";
+  $("oppHpText").textContent = `HP ${Math.max(0,opp.hp)} / ${MAXHP}`;
+  $("youHpText").textContent = `HP ${Math.max(0,you.hp)} / ${MAXHP}`;
+  $("oppShield").textContent = opp.shield; $("youShield").textContent = you.shield;
+  $("oppDeck").textContent = opp.deck.length; $("youDeck").textContent = you.deck.length;
+  $("oppScore").textContent = opp.score; $("youScore").textContent = you.score;
+  pips($("oppPips"), opp.energy, opp.maxEnergy);
+  pips($("youPips"), you.energy, you.maxEnergy);
+  $("roundBadge").textContent = "ROUND " + S.round + (S.turn==="you" ? " · YOUR TURN" : " · WARDEN'S TURN");
+  $("chain").innerHTML = S.chain>0 && S.lastSuit
+    ? `Resonance chain <b>×${S.chain}</b> — next <b style="color:${SUITS[S.lastSuit].color}">${SUITS[S.lastSuit].sym} ${SUITS[S.lastSuit].name}</b> card gains +2`
+    : "Play two matching sigils in a row to ignite <b>Resonance +2</b>";
+  $("log").textContent = S.log;
+  $("oppHand").innerHTML = opp.hand.map((_,i)=>{
+    const mid=(opp.hand.length-1)/2;
+    return `<div class="back" style="--r:${(i-mid)*5}deg;--y:${Math.abs(i-mid)*3}px">✦</div>`;
+  }).join("");
+  $("hand").innerHTML = you.hand.map((c,i)=>{
+    const mid=(you.hand.length-1)/2;
+    const playable = S.turn==="you" && !S.busy && !S.over && c.cost<=you.energy;
+    return cardHTML(c, playable?"playable":"unplayable")
+      .replace('class="card', `style="--r:${(i-mid)*3.2}deg;--y:${Math.abs(i-mid)*5}px;animation-delay:${i*60}ms" class="card`)
+      .replace(/<\/div>$/, `<div class="key">[${i+1}]</div></div>`);
+  }).join("");
+  document.querySelectorAll("#hand .card").forEach(el=>{
+    el.addEventListener("click",()=>playCard(+el.dataset.id));
+  });
+  $("oppSlot").innerHTML = opp.last ? cardHTML(opp.last) : "—";
+  $("youSlot").innerHTML = you.last ? cardHTML(you.last) : "—";
+  $("endBtn").disabled = S.turn!=="you" || S.busy || S.over;
+}
+function floatNum(text, color, anchorId){
+  const r = $(anchorId).getBoundingClientRect();
+  const el = document.createElement("div");
+  el.className="floatNum"; el.textContent=text; el.style.color=color;
+  el.style.left=(r.left+r.width/2-30+Math.random()*40)+"px"; el.style.top=(r.top+6)+"px";
+  document.body.appendChild(el); setTimeout(()=>el.remove(),1200);
+}
+function applyCard(side, foe, card, isYou){
+  const reson = S.lastSuit===card.suit;
+  S.chain = reson ? S.chain+1 : 1;
+  S.lastSuit = card.suit;
+  const bonus = reson ? 2 : 0;
+  const parts = [];
+  if(card.dmg){
+    let dmg = card.dmg + bonus;
+    const absorbed = Math.min(foe.shield, dmg);
+    foe.shield -= absorbed; dmg -= absorbed; foe.hp -= dmg;
+    side.score += card.dmg + bonus;
+    parts.push(`deals ${card.dmg+bonus} damage${absorbed?` (${absorbed} absorbed by shield)`:""}`);
+    floatNum("-"+(card.dmg+bonus), "#ff8a5c", isYou?"oppHud":"youHud");
+    const hud = $(isYou?"oppHud":"youHud"); hud.classList.remove("shake"); void hud.offsetWidth; hud.classList.add("shake");
+  }
+  if(card.shield){ const v=card.shield+bonus; side.shield=Math.min(20,side.shield+v); parts.push(`gains ${v} shield`);
+    floatNum("🛡+"+v,"#93c5fd",isYou?"youHud":"oppHud"); }
+  if(card.heal){ const v=card.heal+bonus; side.hp=Math.min(MAXHP,side.hp+v); parts.push(`heals ${v}`);
+    floatNum("+"+v+" HP","#4ade80",isYou?"youHud":"oppHud"); }
+  if(card.draw){ draw(side,card.draw); parts.push(`draws ${card.draw}`); }
+  if(card.energy){ side.energy+=card.energy; parts.push(`gains ${card.energy} energy`); }
+  side.last = card; side.discard.push(card);
+  S.log = `${isYou?"You play":"The Warden plays"} ${SUITS[card.suit].sym} ${card.name}` +
+          (reson?" — Resonance +2!":"") + " — " + parts.join(", ") + ".";
+  render();
+  checkEnd();
+}
+function playCard(id){
+  if(S.turn!=="you"||S.busy||S.over) return;
+  const i = S.you.hand.findIndex(c=>c.id===id);
+  if(i<0) return;
+  const card = S.you.hand[i];
+  if(card.cost>S.you.energy){ S.log=`Not enough energy for ${card.name} (needs ${card.cost}).`; render(); return; }
+  S.you.hand.splice(i,1); S.you.energy-=card.cost;
+  applyCard(S.you,S.opp,card,true);
+}
+function startTurn(side){
+  side.maxEnergy = Math.min(6, 3 + Math.floor((S.round-1)/2));
+  side.energy = side.maxEnergy;
+  side.shield = Math.max(0, side.shield-3);
+  S.lastSuit = null; S.chain = 0;
+  draw(side,2);
+}
+function aiPick(){
+  const opp=S.opp, you=S.you;
+  const playable = opp.hand.filter(c=>c.cost<=opp.energy);
+  if(!playable.length) return null;
+  const score = c=>{
+    let v = c.dmg*2 + c.shield*1.1 + c.heal*(opp.hp<14?2.2:0.4) + c.draw*3 + c.energy*2 - c.cost;
+    if(S.lastSuit===c.suit) v += 4;
+    if(c.dmg + (S.lastSuit===c.suit?2:0) >= you.hp+you.shield) v += 100;
+    if(you.shield>=8 && c.dmg) v -= 2;
+    return v + Math.random()*1.5;
+  };
+  return playable.sort((a,b)=>score(b)-score(a))[0];
+}
+function endTurn(){
+  if(S.turn!=="you"||S.busy||S.over) return;
+  S.turn="opp"; S.busy=true; S.log="The Warden studies the sigils…"; render();
+  setTimeout(()=>{ startTurn(S.opp); render(); aiStep(); }, 650);
+}
+function aiStep(){
+  if(S.over) return;
+  const card = aiPick();
+  if(!card){
+    S.round++; S.turn="you"; S.busy=false;
+    startTurn(S.you);
+    S.log=`Round ${S.round}. Your move — energy refilled, drew 2 cards.`;
+    render(); return;
+  }
+  S.opp.hand.splice(S.opp.hand.indexOf(card),1);
+  S.opp.energy -= card.cost;
+  applyCard(S.opp,S.you,card,false);
+  if(!S.over) setTimeout(aiStep, 780);
+}
+function checkEnd(){
+  if(S.opp.hp>0 && S.you.hp>0) return;
+  S.over = true; S.busy = false;
+  const win = S.opp.hp<=0;
+  const finalScore = S.you.score + (win ? Math.max(0,S.you.hp)*3 + Math.max(0,12-S.round)*10 : 0);
+  setTimeout(()=>{
+    $("endEmoji").textContent = win ? "🏆" : "🌑";
+    $("endTitle").textContent = win ? "VICTORY" : "DEFEAT";
+    $("endText").textContent = win
+      ? `The Warden's sigils gutter out in round ${S.round}. The table is yours.`
+      : `Your sigils fade in round ${S.round}. The Warden keeps the table — this time.`;
+    $("endScore").innerHTML = `Final score <b>${finalScore}</b> · Warden score ${S.opp.score} · Rounds ${S.round}`;
+    $("endScreen").classList.add("show");
+  }, 700);
+  render();
+}
+function startDuel(){
+  newGame();
+  $("titleScreen").classList.remove("show");
+  $("endScreen").classList.remove("show");
+  render();
+}
+$("startBtn").addEventListener("click", startDuel);
+$("againBtn").addEventListener("click", startDuel);
+$("endBtn").addEventListener("click", endTurn);
+document.addEventListener("keydown", e=>{
+  if(e.key>="1" && e.key<="7"){
+    const c = S && S.you.hand[+e.key-1];
+    if(c) playCard(c.id);
+  } else if(e.key==="Enter" || e.key===" "){
+    if($("titleScreen").classList.contains("show")) startDuel();
+    else if($("endScreen").classList.contains("show")) startDuel();
+    else endTurn();
+    e.preventDefault();
+  } else if(e.key==="r" || e.key==="R"){
+    if(!$("titleScreen").classList.contains("show")) startDuel();
+  }
+});
+/* ---- boot + screenshot presets (?screen=title|table|win|lose) ---- */
+newGame();
+const preset = new URLSearchParams(location.search).get("screen");
+if(preset) document.body.classList.add("still"); /* screenshot presets render settled, no deal animation */
+function pick(name){ return ARCHETYPES.find(a=>a[0]===name); }
+function mk(name){ const a=pick(name); return {id:++uid,name:a[0],suit:a[1],cost:a[2],dmg:a[3],shield:a[4],heal:a[5],draw:a[6],energy:a[7],art:a[8],text:a[9]}; }
+if(preset==="table" || preset==="win" || preset==="lose"){
+  S.round=4; S.you.hp=22; S.opp.hp=19; S.you.shield=6; S.opp.shield=4;
+  S.you.energy=4; S.you.maxEnergy=5; S.opp.energy=2; S.opp.maxEnergy=5;
+  S.you.score=31; S.opp.score=24;
+  S.you.hand=["Ember Lance","Ember Spark","Tide Veil","Star Nova","Thorn Bloom"].map(mk);
+  S.opp.hand=Array.from({length:5},()=>mk("Tide Veil"));
+  S.you.last=mk("Ember Spark"); S.opp.last=mk("Thorn Aegis");
+  S.lastSuit="ember"; S.chain=2;
+  S.log="Resonance ignited! Another ▲ Ember card gains +2 — Ember Lance would deal 9.";
+  render();
+  if(preset==="win" || preset==="lose"){
+    if(preset==="win"){ S.opp.hp=0; } else { S.you.hp=0; }
+    checkEnd();
+  }
+} else {
+  render();
+  $("titleScreen").classList.add("show");
+}
+</script>
+</body>
+</html>
